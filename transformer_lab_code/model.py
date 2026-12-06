@@ -73,8 +73,15 @@ class TransformerBlock(nn.Module):
         y = x + Attention(RMSNorm₁(x))
         z = y + FFN(RMSNorm₂(y))
         """
-        raise NotImplementedError("TODO T10: TransformerBlock.forward")
+        normalized_x = self.ln1(x)
+        attention_output = self.attn(normalized_x, token_positions)
+        y = x + attention_output
 
+        normalized_y = self.ln2(y)
+        ffn_output = self.ffn(normalized_y)
+        z = y + ffn_output
+
+        return z
 
 class TransformerLM(nn.Module):
     def __init__(self, vocab_size: int, context_length: int, d_model: int, num_layers: int,
@@ -109,7 +116,15 @@ class TransformerLM(nn.Module):
         """
         if token_ids.shape[-1] > self.context_length or token_ids.shape[-1] == 0:
             raise ValueError("输入长度必须在 [1, context_length] 内")
-        raise NotImplementedError("TODO T11: TransformerLM.forward")
+        h = self.token_embeddings(token_ids)
+
+        for layer in self.layers:
+            h = layer(h)
+
+        h = self.ln_final(h)
+        logits = self.lm_head(h)
+
+        return logits
 
     def config_dict(self):
         return asdict(self.config)
