@@ -39,12 +39,19 @@ class AdamW(torch.optim.Optimizer):
                 lr, eps, weight_decay = group["lr"], group["eps"], group["weight_decay"]
                 # O2：一阶矩 m_t 与二阶矩 v_t 的更新公式见方法说明。
                 m_new = v_new = None
-                raise NotImplementedError("TODO O2: AdamW.step — 更新一阶矩和二阶矩")
+
+                m_new = beta1 * m + (1.0 - beta1) * grad
+                v_new = beta2 * v + (1.0 - beta2) * (grad * grad)
+                
                 state["m"].copy_(m_new)
                 state["v"].copy_(v_new)
                 # O3：PDF Algorithm 1 的参数更新；ε 位于未作偏差修正的 sqrt(v_t) 外。
                 parameter_new = None
-                raise NotImplementedError("TODO O3: AdamW.step — 计算新参数")
+                
+                alpha = lr * math.sqrt(1.0 - beta2 ** t) / (1.0 - beta1 ** t)
+                update = alpha * m_new / (torch.sqrt(v_new) + eps)
+                parameter_new = p * (1.0 - lr * weight_decay) - update
+
                 p.copy_(parameter_new)
         return loss
 
@@ -57,7 +64,14 @@ def cosine_schedule(step, max_lr, min_lr, warmup_steps, total_steps):
     """
     if step < 0 or not 0 <= warmup_steps < total_steps or not 0 <= min_lr <= max_lr:
         raise ValueError("无效的学习率日程")
-    raise NotImplementedError("TODO O4: cosine_schedule")
+    if step < warmup_steps:
+        return max_lr * step / warmup_steps
+    if step > total_steps:
+        return min_lr
+    progress = (step - warmup_steps) / (total_steps - warmup_steps)
+
+    return min_lr + (max_lr - min_lr) * (1.0 + math.cos(math.pi * progress)) / 2.0
+    
 
 
 @torch.no_grad()
@@ -75,7 +89,15 @@ def clip_gradients(parameters, max_norm):
     if not grads:
         return torch.tensor(0.0)
     norm = scale = None
-    raise NotImplementedError("TODO O5: clip_gradients — 计算全局 norm 和 scale")
+    
+    squared_norms = [(grad.float() ** 2).sum() for grad in grads]
+    norm = torch.sqrt(torch.stack(squared_norms).sum())
+
+    if norm > max_norm:
+        scale = max_norm / (norm + 1e-6)
+    else:
+        scale = 1.0
+    
     if not torch.isfinite(torch.as_tensor(norm)):
         raise FloatingPointError("梯度范数非有限；停止更新以便排查")
     for grad in grads:
