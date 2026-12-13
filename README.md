@@ -62,7 +62,7 @@ M4/M5 的上述命令只验证代码；正式提交还需加 `--submission` 检�
 
 ## 本次作业的代码改动
 
-基于课程框架 `3b96687`。以下按阶段列出修改的 11 个 Python 文件，以及新增的 6 个实验脚本。
+基于课程框架 `3b96687`。以下按阶段列出修改的 11 个 Python 文件，以及新增的 9 个实验脚本。
 
 | 阶段 | 修改文件 | 完成内容 |
 |---|---|---|
@@ -71,7 +71,7 @@ M4/M5 的上述命令只验证代码；正式提交还需加 `--submission` 检�
 | M1 扩展 | [incremental.py](tokenizer_lab_code/incremental.py) | 倒排索引、局部计数与索引更新 |
 | M2 | [layers.py](transformer_lab_code/layers.py) | Linear、Embedding、RMSNorm、SwiGLU、softmax |
 | M2 | [attention.py](transformer_lab_code/attention.py) | RoPE、缩放点积注意力和因果多头注意力 |
-| M2 | [model.py](transformer_lab_code/model.py) | Pre-Norm 残差块和语言模型前向传播 |
+| M2 | [model.py](transformer_lab_code/model.py) | 语言模型前向传播、Pre-Norm 残差块及可配置的 Post-Norm 对照 |
 | M3 | [losses.py](training_lab_code/losses.py) | 交叉熵及目标位置分数 |
 | M3 | [optimizer.py](training_lab_code/optimizer.py) | AdamW、预热与余弦调度、全局梯度裁剪 |
 | M4 | [data.py](training_lab_code/data.py) | 采样与错位的输入和目标 |
@@ -82,6 +82,9 @@ M4/M5 的上述命令只验证代码；正式提交还需加 `--submission` 检�
 
 | 文件 | 用途 |
 |---|---|
+| [finish_lab.py](finish_lab.py) | 学习率初筛、移除 RMSNorm、Post-Norm、SiLU 消融，OpenWebText 下载、32K BPE、跨语料分词评测和 4096 词表模型训练 |
+| [final_lab.py](final_lab.py) | 扩展学习率扫描、有效批量 1–128 对照、完整 TinyStories 语料编码、5000 步 BF16 训练与分阶段生成 |
+| [final_extra.py](final_extra.py) | 峰值学习率 10 的稳定性实验、完整验证集复评、温度和 top-p 采样对照 |
 | [词表评测](var/m1_vocab_size_study/evaluate.py) | 对相同 TinyStories 故事比较 4096 与 10000 词表 |
 | [线索题复验](var/m5_clue_checkpoints/protocol.py) | 构造划分、训练、验证集选择检查点、留出集评分 |
 | [唐宋诗模型](var/poetry/tangsong20.py) | 正文去重、字符词表、从头训练与采样 |
@@ -90,6 +93,24 @@ M4/M5 的上述命令只验证代码；正式提交还需加 `--submission` 检�
 | [P5](var/poetry/p5.py) | 意象和属性训练、重复惩罚与候选评分 |
 
 另新增 [M5 阶段报告](docs/m5_report.md)，保留首轮实验记录，本次更新 README。训练入口 `lab_tools/train.py`、检查点工具 `training_lab_code/checkpoint.py`、测试框架沿用课程实现。阶段验收按本页前文执行。
+
+### 结构消融与收尾实验
+
+在 [ModelConfig、TransformerBlock 和 TransformerLM](transformer_lab_code/model.py) 中，默认 `post_norm=False`。设置 `model.post_norm=true` 时，每个块先计算 `y = RMSNorm₁(x + Attention(x))`，再计算 `RMSNorm₂(y + FFN(y))`。模型末端仍保留 RMSNorm。移除全部归一化时设置 `use_norm=false` 并保持 `post_norm=false`。
+
+在 Linux 或 WSL 仓库根目录使用支持 BF16 的 CUDA 环境。先准备 M4 的配置 `var/m4_tinystories/config.json` 和配套数据目录 `var/tinystories_m4_data/`，以及 `var/tinystories_raw/` 下的 TinyStoriesV2-GPT4 训练、验证原文和 `var/m1_optional/tinystories_10k_full/tokenizer.json`。数据来源及分词步骤见 [M1 说明](docs/m1_tokenizer.md)。首个脚本用 curl 下载课程 OWT 样本，会占用额外磁盘空间。
+
+按顺序执行，每步沿用前一步的产物。
+
+```bash
+.venv/bin/python -u finish_lab.py
+.venv/bin/python -u final_lab.py
+.venv/bin/python -u final_extra.py
+```
+
+- `var/finish_lab/` 保留短训、采样文本和对照曲线。500 步、峰值学习率 0.001 时，Pre-Norm 与 Post-Norm 的验证损失分别为 2.7716 和 2.7288，结果限于单个种子。
+- `var/final_lab/` 保留学习率与批量实验、学习曲线及长训检查点。选定峰值学习率 0.003，训练 40,960,000 个位置，末次固定窗口验证损失为 1.7142。
+- `var/final_extra/` 保留极端学习率曲线、验证结果和 45 条续写。对同一第 5000 步模型复评全部 5,645,231 个验证预测位置，按位置加权的损失为 1.7246。极端学习率 10 的独立短训最终损失为 93.7861，期间严重失稳，未出现非有限值。
 
 ### 复现实验的边界
 
