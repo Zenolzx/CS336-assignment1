@@ -59,3 +59,40 @@ M4/M5 的上述命令只验证代码；正式提交还需加 `--submission` 检�
 ## 来源
 
 基于 Stanford CS336 的 [assignment1-basics](https://github.com/stanford-cs336/assignment1-basics)。原始许可证保留于 [LICENSE](LICENSE)。课程版增加中文引导、填空框架和分阶段验收，保留核心算法的学习任务。
+
+## 本次作业的代码改动
+
+基于课程框架 `3b96687`。以下按阶段列出修改的 11 个 Python 文件，以及新增的 6 个实验脚本。
+
+| 阶段 | 修改文件 | 完成内容 |
+|---|---|---|
+| M1 | [naive.py](tokenizer_lab_code/naive.py) | 相邻对计数、选择和合并 |
+| M1 | [tokenizer.py](tokenizer_lab_code/tokenizer.py) | 合并顺序与分词器编解码相关实现 |
+| M1 扩展 | [incremental.py](tokenizer_lab_code/incremental.py) | 倒排索引、局部计数与索引更新 |
+| M2 | [layers.py](transformer_lab_code/layers.py) | Linear、Embedding、RMSNorm、SwiGLU、softmax |
+| M2 | [attention.py](transformer_lab_code/attention.py) | RoPE、缩放点积注意力和因果多头注意力 |
+| M2 | [model.py](transformer_lab_code/model.py) | Pre-Norm 残差块和语言模型前向传播 |
+| M3 | [losses.py](training_lab_code/losses.py) | 交叉熵及目标位置分数 |
+| M3 | [optimizer.py](training_lab_code/optimizer.py) | AdamW、预热与余弦调度、全局梯度裁剪 |
+| M4 | [data.py](training_lab_code/data.py) | 采样与错位的输入和目标 |
+| M4 | [student.py](training_lab_code/student.py) | 前向损失、梯度累积更新、验证损失加权 |
+| M4 | [sampling.py](generation_lab_code/sampling.py) | 末位置分数、温度缩放、top-p 保留规则 |
+
+### 新增的研究脚本
+
+| 文件 | 用途 |
+|---|---|
+| [词表评测](var/m1_vocab_size_study/evaluate.py) | 对相同 TinyStories 故事比较 4096 与 10000 词表 |
+| [线索题复验](var/m5_clue_checkpoints/protocol.py) | 构造划分、训练、验证集选择检查点、留出集评分 |
+| [唐宋诗模型](var/poetry/tangsong20.py) | 正文去重、字符词表、从头训练与采样 |
+| [P1](var/poetry/p1/evaluate.py) | 首句续诗、韵脚、重复和训练文本匹配评测 |
+| [P2、P4、P7](var/poetry/p247.py) | 诗体与对句训练、约束解码 |
+| [P5](var/poetry/p5.py) | 意象和属性训练、重复惩罚与候选评分 |
+
+另新增 [M5 阶段报告](docs/m5_report.md)，保留首轮实验记录，本次更新 README。训练入口 `lab_tools/train.py`、检查点工具 `training_lab_code/checkpoint.py`、测试框架沿用课程实现。阶段验收按本页前文执行。
+
+### 复现实验的边界
+
+脚本保留原目录以便解析路径。运行时从仓库根目录启动，设置 `PYTHONPATH=.`。实验数据、模型权重、历史运行目录和外部依赖不随源码发布。M1 对照依赖已有分词缓存和词表，线索题依赖已有 TinyStories 分词器。
+
+古诗实验使用 chinese-poetry 唐宋诗正文。预训练脚本从 `var/poetry/tang-five.B6OFLI/corpus/chinese-poetry.zip` 读取原始压缩包。后续评测及训练还需平水韵表 `var/poetry/p1/rhyme.json`、jieba 0.42.1、opencc-python-reimplemented 0.1.7 和 pydivsufsort 0.0.23。P1 和 P2 从唐宋基座权重开始，P4 接续 P2，P7 对 P4 约束解码。P5 使用 `var/poetry/p247/full-cbow68yx/P4.pt` 及同目录词表。重新训练生成的目录名可能不同，需对应实际运行目录。
